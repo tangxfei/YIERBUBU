@@ -108,6 +108,7 @@ struct Preferences {
     opacity: u16,
     always_on_top: bool,
     key_projection: bool,
+    sound: bool,
     devices_face_pet: bool,
     keyboard_layout: KeyboardLayout,
     update_mode: UpdateMode,
@@ -122,6 +123,7 @@ impl Default for Preferences {
             opacity: 100,
             always_on_top: true,
             key_projection: false,
+            sound: true,
             devices_face_pet: false,
             keyboard_layout: KeyboardLayout::default(),
             update_mode: UpdateMode::Manual,
@@ -138,6 +140,7 @@ pub enum PreferenceChange {
     Opacity(u16),
     AlwaysOnTop(bool),
     KeyProjection(bool),
+    Sound(bool),
     DevicesFacePet(bool),
     KeyboardLayout(KeyboardLayout),
     UpdateMode(UpdateMode),
@@ -311,6 +314,10 @@ impl Desktop {
 
     pub fn update_mode(&self) -> UpdateMode {
         self.file.lock().unwrap().saved.preferences.update_mode
+    }
+
+    pub fn sound_enabled(&self) -> bool {
+        self.file.lock().unwrap().saved.preferences.sound
     }
 
     pub fn ignored_update_version(&self) -> Option<String> {
@@ -582,6 +589,7 @@ pub fn set_pet_preference(
         }
         PreferenceChange::AlwaysOnTop(value) => file.saved.preferences.always_on_top = value,
         PreferenceChange::KeyProjection(value) => file.saved.preferences.key_projection = value,
+        PreferenceChange::Sound(value) => file.saved.preferences.sound = value,
         PreferenceChange::DevicesFacePet(value) => file.saved.preferences.devices_face_pet = value,
         PreferenceChange::KeyboardLayout(value) => file.saved.preferences.keyboard_layout = value,
         PreferenceChange::UpdateMode(value) => file.saved.preferences.update_mode = value,

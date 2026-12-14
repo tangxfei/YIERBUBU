@@ -1,28 +1,20 @@
 import './settings.css';
 import {
   defaultRestReminder,
-  formatVersion,
   tauri,
   type AutostartState,
   type LinuxInputStatus,
   type MacosInputStatus,
-  type ManualCheckResult,
   type PetPreferences,
   type PetSettings,
   type PreferenceChange,
   type RestReminderPreferences,
-  type UpdateMode,
 } from './desktopApi';
 import { defaultKeyboardLayout, isKeyboardLayout } from './keyboard';
 
 const form = document.querySelector<HTMLFormElement>('#settings')!;
 const fields = document.querySelector<HTMLFieldSetElement>('#settings-fields')!;
 const status = document.querySelector<HTMLParagraphElement>('#settings-status')!;
-const appVersionLabel = document.querySelector<HTMLSpanElement>('#app-version')!;
-const updateCheckAction = document.querySelector<HTMLButtonElement>('#update-check-action')!;
-const updateCheckLatest = document.querySelector<HTMLSpanElement>('#update-check-latest')!;
-const updateMessage = document.querySelector<HTMLParagraphElement>('#update-message')!;
-const updateModeSelect = document.querySelector<HTMLSelectElement>('#update-mode')!;
 const ranges = (['scale', 'opacity'] as const).map((kind) => ({
   kind,
   input: document.querySelector<HTMLInputElement>(`#pet-${kind}`)!,
@@ -71,63 +63,9 @@ let autostartEnabled = false;
 let autostartGameMode: boolean | undefined;
 let autostartUpdating = false;
 let currentGameMode = false;
-let updateChecking = false;
 let saving = Promise.resolve();
 let savedRestReminder = defaultRestReminder;
 let restReminderRevision = 0;
-
-function isUpdateMode(value: string): value is UpdateMode {
-  return value === 'manual' || value === 'auto';
-}
-
-function showUpdateMessage(text: string, tone: 'info' | 'error'): void {
-  updateMessage.textContent = text;
-  updateMessage.dataset.tone = tone;
-  updateMessage.hidden = false;
-}
-
-function clearUpdateMessage(): void {
-  updateMessage.textContent = '';
-  delete updateMessage.dataset.tone;
-  updateMessage.hidden = true;
-}
-
-function resetUpdateCheckButton(): void {
-  updateCheckLatest.hidden = true;
-  updateCheckAction.hidden = false;
-  updateCheckAction.disabled = false;
-  updateCheckAction.textContent = '检查更新';
-}
-
-async function runUpdateCheck(): Promise<void> {
-  if (!tauri || updateChecking) return;
-  updateChecking = true;
-  clearUpdateMessage();
-  updateCheckLatest.hidden = true;
-  updateCheckAction.hidden = false;
-  updateCheckAction.disabled = true;
-  updateCheckAction.textContent = '检查中…';
-  try {
-    const result = await tauri.core.invoke<ManualCheckResult>('check_for_updates');
-    if (result.status === 'upToDate') {
-      updateCheckAction.hidden = true;
-      updateCheckLatest.hidden = false;
-      clearUpdateMessage();
-    } else if (result.status === 'available') {
-      resetUpdateCheckButton();
-      showUpdateMessage(`发现新版本 ${formatVersion(result.version)}`, 'info');
-    } else {
-      resetUpdateCheckButton();
-      showUpdateMessage(result.message || '检查更新失败，请检查网络后重试', 'error');
-    }
-  } catch (error) {
-    console.error('failed to check for updates', error);
-    resetUpdateCheckButton();
-    showUpdateMessage('检查更新失败，请检查网络后重试', 'error');
-  } finally {
-    updateChecking = false;
-  }
-}
 
 function displayPercentage(input: HTMLInputElement, output: HTMLOutputElement): void {
   const label = `${input.value}%`;
@@ -174,7 +112,6 @@ function displayPreferences(preferences: PetPreferences, overFullscreen?: boolea
   deviceDirection.value = String(preferences.devicesFacePet);
   keyboardLayout.value = isKeyboardLayout(preferences.keyboardLayout)
     ? preferences.keyboardLayout : defaultKeyboardLayout;
-  updateModeSelect.value = isUpdateMode(preferences.updateMode) ? preferences.updateMode : 'manual';
   macosOverFullscreen.hidden = overFullscreen === undefined;
   for (const input of form.querySelectorAll<HTMLInputElement>('input[type="radio"], input[type="checkbox"]')) {
     if (input === autostartInput || input === autostartGameModeInput || input === restReminderEnabled) {
@@ -204,7 +141,6 @@ async function loadSettings(): Promise<void> {
   }
   try {
     const {
-      appVersion,
       preferences,
       autostart,
       autostartGameMode: autostartGameModeEnabled,
@@ -213,7 +149,6 @@ async function loadSettings(): Promise<void> {
       overFullscreen,
       linuxInput,
     } = await tauri.core.invoke<PetSettings>('get_pet_settings');
-    appVersionLabel.textContent = `当前版本 ${formatVersion(appVersion)}`;
     currentGameMode = gameModeEnabled === true;
     displayPreferences(preferences, overFullscreen);
     displayAutostart(autostart, autostartGameModeEnabled);
@@ -298,9 +233,6 @@ macosInputAction.addEventListener('click', () => {
 });
 
 function preferenceFor(input: EventTarget | null): PreferenceChange | undefined {
-  if (input === updateModeSelect && isUpdateMode(updateModeSelect.value)) {
-    return { kind: 'updateMode', value: updateModeSelect.value };
-  }
   if (input === deviceDirection) return { kind: 'devicesFacePet', value: deviceDirection.value === 'true' };
   if (input === keyboardLayout && isKeyboardLayout(keyboardLayout.value)) {
     return { kind: 'keyboardLayout', value: keyboardLayout.value };
@@ -313,6 +245,8 @@ function preferenceFor(input: EventTarget | null): PreferenceChange | undefined 
       return { kind: 'alwaysOnTop', value: input.checked };
     case 'keyProjection':
       return { kind: 'keyProjection', value: input.checked };
+    case 'sound':
+      return { kind: 'sound', value: input.checked };
     case 'overFullscreen':
       return { kind: input.name, value: input.checked };
   }
@@ -391,10 +325,6 @@ for (const { kind, input, output } of ranges) {
   });
 }
 
-updateCheckAction.addEventListener('click', () => {
-  void runUpdateCheck();
-});
-
 form.addEventListener('submit', (event) => event.preventDefault());
 form.addEventListener('change', (event) => {
   if (event.target === restReminderEnabled || event.target === restReminderMinutes || event.target === restReminderCondition) {
@@ -417,12 +347,7 @@ form.addEventListener('change', (event) => {
   }
   const change = preferenceFor(event.target);
   if (!change) return;
-  saving = saving.then(async () => {
-    const ok = await savePreference(change);
-    if (ok && change.kind === 'updateMode' && change.value === 'auto') {
-      void runUpdateCheck();
-    }
-  });
+  saving = saving.then(() => savePreference(change).then(() => undefined));
 });
 
 void tauri?.window.getCurrentWindow().listen<PetPreferences>('pet-preferences', ({ payload }) => {

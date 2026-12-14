@@ -3,29 +3,13 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>一二和布布 · 设置</title>
+    <title>一二和布布 · 设置（白面馒头特制版）</title>
   </head>
   <body>
     <main>
-      <h1>桌宠设置</h1>
+      <h1>桌宠设置<span class="edition-badge">白面馒头特制版</span></h1>
       <form id="settings">
         <fieldset id="settings-fields" disabled>
-          <section id="update-section" aria-labelledby="update-title">
-            <h2 id="update-title">版本与更新</h2>
-            <div class="switch-row">
-              <span id="app-version">当前版本</span>
-              <button type="button" id="update-check-action">检查更新</button>
-              <span id="update-check-latest" hidden>当前已是最新版本</span>
-            </div>
-            <p id="update-message" role="status" hidden></p>
-            <label class="switch-row update-mode-row">
-              更新方式
-              <select id="update-mode">
-                <option value="manual">手动更新</option>
-                <option value="auto">自动更新</option>
-              </select>
-            </label>
-          </section>
           <section aria-labelledby="appearance-title">
             <h2 id="appearance-title">外观</h2>
             <fieldset class="choice-row">
@@ -75,6 +59,7 @@
           <section aria-labelledby="interaction-title">
             <h2 id="interaction-title">交互</h2>
             <label class="switch-row">按键投影<input type="checkbox" name="keyProjection"></label>
+            <label class="switch-row">按键声效<input type="checkbox" name="sound"></label>
             <label class="switch-row">
               键鼠方向
               <select id="device-direction">

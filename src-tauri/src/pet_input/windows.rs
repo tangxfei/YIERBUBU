@@ -190,7 +190,8 @@ impl InputState {
                 WM_INPUT => {
                     let background = (message.wParam.0 & 0xff) as u32 == RIM_INPUTSINK;
                     if desktop.input_enabled() {
-                        self.handle_raw_input(HRAWINPUT(message.lParam.0 as _), background);
+                        let sound_on = desktop.sound_enabled();
+                        self.handle_raw_input(HRAWINPUT(message.lParam.0 as _), background, sound_on);
                     } else {
                         self.reset_mouse();
                     }
@@ -224,7 +225,7 @@ impl InputState {
         }
     }
 
-    fn handle_raw_input(&mut self, input: HRAWINPUT, background: bool) {
+    fn handle_raw_input(&mut self, input: HRAWINPUT, background: bool, sound_on: bool) {
         let mut data = RAWINPUT::default();
         let mut size = size_of::<RAWINPUT>() as u32;
         let read = unsafe {
@@ -241,10 +242,27 @@ impl InputState {
         }
         match data.header.dwType {
             kind if kind == RIM_TYPEKEYBOARD.0 => {
-                self.handle_key(unsafe { data.data.keyboard }, background);
+                let key = unsafe { data.data.keyboard };
+                if sound_on {
+                    // 声效挂在 raw 层：handle_key 会丢弃前台按键（由 DOM 处理），
+                    // 挂在那里则正常打字不发声。
+                    let down = u32::from(key.Flags) & RI_KEY_BREAK == 0;
+                    if down && key.MakeCode != 0xff && key.VKey != 0xff {
+                        super::sound::key_down();
+                    }
+                }
+                self.handle_key(key, background);
             }
             kind if kind == RIM_TYPEMOUSE.0 => {
-                self.handle_mouse(data.header.hDevice.0 as usize, unsafe { data.data.mouse });
+                let mouse = unsafe { data.data.mouse };
+                if sound_on
+                    && u32::from(unsafe { mouse.Anonymous.Anonymous.usButtonFlags })
+                        & (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_DOWN)
+                        != 0
+                {
+                    super::sound::click();
+                }
+                self.handle_mouse(data.header.hDevice.0 as usize, mouse);
             }
             _ => {}
         }

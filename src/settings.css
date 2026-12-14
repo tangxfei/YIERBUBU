@@ -17,9 +17,26 @@ main {
 }
 
 h1 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0 0 18px;
   font-size: 24px;
   font-weight: 650;
+}
+
+/* 白面馒头特制版 徽标（二开新增） */
+.edition-badge {
+  padding: 2px 8px;
+  border: 1px solid #e0b6b3;
+  border-radius: 999px;
+  background: #fbeeee;
+  color: #9c322e;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 fieldset {
@@ -187,29 +204,6 @@ h2 {
 .switch-row button:disabled {
   opacity: 0.65;
   cursor: default;
-}
-
-#app-version {
-  font-variant-numeric: tabular-nums;
-}
-
-#update-check-latest {
-  color: #725347;
-  font-size: 13px;
-}
-
-#update-message {
-  margin: 0 0 8px;
-  color: #725347;
-  font-size: 13px;
-}
-
-#update-message[data-tone="error"] {
-  color: #9c322e;
-}
-
-.update-mode-row {
-  border-top: 1px solid #f0e4dd;
 }
 
 #rest-reminder-options .switch-row {
